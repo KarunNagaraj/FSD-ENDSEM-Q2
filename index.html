@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Movie Catalog</title>
+  <link href="./dist/output.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 min-h-screen p-6">
+  <div class="max-w-4xl mx-auto">
+    
+    <h1 class="text-4xl font-extrabold mb-8 text-center text-gray-800">
+      🎬 Movie Catalog
+    </h1>
+    
+    
+    <form id="movieForm" class="bg-white p-6 rounded-xl shadow mb-10 grid gap-4">
+      <input type="text" id="title" placeholder="Title" 
+             class="border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400">
+      <input type="text" id="director" placeholder="Director" 
+             class="border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400">
+      <input type="text" id="genre" placeholder="Genre" 
+             class="border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400">
+      <input type="number" id="release_year" placeholder="Release Year" 
+             class="border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400">
+      <input type="number" step="0.1" id="rating" placeholder="Rating (e.g. 8.5)" 
+             class="border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400">
+      <button 
+        class="bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 transition duration-200">
+        ➕ Add Movie 
+      </button>
+    </form>
+
+    
+    <div id="moviesList" class="grid gap-6 grid-cols-2"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById("movieForm");
+    const list = document.getElementById("moviesList");
+
+    async function fetchMovies() {
+      const res = await fetch("http://localhost:8081/movies");
+      const movies = await res.json();
+      list.innerHTML = movies.map(m => `
+        <div class="bg-white rounded-xl shadow-md p-5" data-id="${m.id}">
+          <h2 class="font-bold text-xl text-gray-800 mb-2">${m.title} <span class="text-gray-500">(${m.release_year})</span></h2>
+          <p class="text-gray-600">🎥 <span class="font-medium">Director:</span> ${m.director}</p>
+          <p class="text-gray-600">🎭 <span class="font-medium">Genre:</span> ${m.genre}</p>
+          <p class="text-yellow-500 font-semibold">⭐ ${m.rating}</p>
+          <div class="mt-4 flex gap-2">
+            <button class="edit-btn bg-yellow-400 hover:bg-yellow-500 text-white px-3 py-1 rounded">Edit</button>
+            <button class="delete-btn bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded">Delete</button>
+          </div>
+        </div>
+      `).join("");
+  
+    list.querySelectorAll(".delete-btn").forEach(btn => {
+      btn.onclick = async function() {
+        const id = this.closest('[data-id]').getAttribute('data-id');
+        if (confirm('Are you sure you want to delete this movie?')) {
+          await fetch(`http://localhost:8081/movies/${id}`, { method: 'DELETE' });
+          fetchMovies();
+        }
+      };
+    });
+
+    
+    list.querySelectorAll(".edit-btn").forEach(btn => {
+      btn.onclick = function() {
+        const card = this.closest('[data-id]');
+        const id = card.getAttribute('data-id');
+        const title = card.querySelector('h2').childNodes[0].textContent.trim();
+        const release_year = card.querySelector('span.text-gray-500').textContent.replace(/[()]/g, '');
+        const director = card.querySelectorAll('p')[0].textContent.replace('🎥 Director:', '').trim();
+        const genre = card.querySelectorAll('p')[1].textContent.replace('🎭 Genre:', '').trim();
+        const rating = card.querySelectorAll('p')[2].textContent.replace('⭐', '').trim();
+
+        form.title.value = title;
+        form.director.value = director;
+        form.genre.value = genre;
+        form.release_year.value = release_year;
+        form.rating.value = rating;
+        form.setAttribute('data-edit-id', id);
+        form.querySelector('button').textContent = '✏️ Update Movie';
+      };
+    });
+    }
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const movie = {
+        title: form.title.value,
+        director: form.director.value,
+        genre: form.genre.value,
+        release_year: form.release_year.value,
+        rating: form.rating.value
+      };
+      const editId = form.getAttribute('data-edit-id');
+      if (editId) {
+        await fetch(`http://localhost:8081/movies/${editId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(movie)
+        });
+        form.removeAttribute('data-edit-id');
+        form.querySelector('button').textContent = '➕ Add Movie';
+      } else {
+        await fetch("http://localhost:8081/movies", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(movie)
+        });
+      }
+      form.reset();
+      fetchMovies();
+    });
+
+    fetchMovies();
+  </script>
+</body>
+</html>
